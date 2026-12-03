@@ -5,6 +5,8 @@ on:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Create project files
         run: |
@@ -43,8 +45,8 @@ jobs:
                   applicationId "com.mooring.camera"
                   minSdk 29          // Android 10 and newer
                   targetSdk 34
-                  versionCode 1
-                  versionName "1.0"
+                  versionCode 2
+                  versionName "1.1"
               }
 
               compileOptions {
@@ -235,7 +237,7 @@ jobs:
             .hint{color:var(--muted);font-size:13px;margin:4px 2px 12px}
             .card{background:var(--card);border-radius:12px;padding:10px 12px;margin-bottom:8px;
               display:flex;align-items:center;gap:8px;box-shadow:0 1px 2px rgba(0,0,0,.06)}
-            .card .code{font:700 18px/1 ui-monospace,Consolas,monospace;min-width:84px}
+            .card .code{font:700 17px/1 ui-monospace,Consolas,monospace;min-width:110px}
             .card .desc{flex:1;font-size:12px;color:var(--muted);min-width:0}
             .card.alldone{background:var(--okbg)}
             .shot{border:2px solid var(--accent);background:#fff;color:var(--accent);border-radius:10px;
@@ -269,7 +271,7 @@ jobs:
 
           <div class="wrap">
             <button id="nextBtn">📷 Next</button>
-            <div class="hint">Photo is saved straight away to <b>Pictures/Moorings</b> with the fitting name, e.g. <b>MF-A02S.jpg</b>. No internet needed.</div>
+            <div class="hint">Photo is saved straight away to <b>Pictures/Moorings</b> with the job number and fitting name, e.g. <b>16. MF-A02 P.jpg</b>. No internet needed.</div>
 
             <div id="cards"></div>
 
@@ -305,36 +307,36 @@ jobs:
 
           <script>
           "use strict";
-          const DEFAULT_LIST = `MF-S20 P S ; Aft horizontal roller (double)
-          MF-S19 ; Aft horizontal roller (single)
-          MF-F03 P S ; Bow chain stopper
-          MF-F11 C ; Deck stand roller
-          MF-F06 P S ; Deck stand roller
-          MF-F12 P S ; Deck stand roller
-          MF-F18 P S ; Deck stand roller
-          MF-F19 P S ; Deck stand roller
-          MF-S13 ; Deck stand roller
-          MF-F20 ; Fire wire reel
-          MF-S18 ; Fire wire reel
-          MF-S23 P S ; Panama stand roller
-          MF-S24 ; Panama stand roller
-          MF-S16 ; Storage drum, emergency towing
-          MF-A02 P S ; Universal fairlead
-          MF-A04 P S ; Universal fairlead
-          MF-F02 P S ; Universal fairlead
-          MF-F07 P S ; Universal fairlead
-          MF-F08 P S ; Universal fairlead
-          MF-F13 P S ; Universal fairlead
-          MF-F14 P S ; Universal fairlead
-          MF-F17 P S ; Universal fairlead
-          MF-M01 P S ; Universal fairlead
-          MF-M02 P S ; Universal fairlead
-          MF-S01 P S ; Universal fairlead
-          MF-S02 P S ; Universal fairlead
-          MF-S05 P S ; Universal fairlead
-          MF-S06 P S ; Universal fairlead
-          MF-S11 P S ; Universal fairlead
-          MF-S12 ; Universal fairlead`;
+          const DEFAULT_LIST = `1. MF-S20 P S ; Aft horizontal roller (double)
+          2. MF-S19 ; Aft horizontal roller (single)
+          3. MF-F03 P S ; Bow chain stopper
+          4. MF-F11 C ; Deck stand roller
+          5. MF-F06 P S ; Deck stand roller
+          6. MF-F12 P S ; Deck stand roller
+          7. MF-F18 P S ; Deck stand roller
+          8. MF-F19 P S ; Deck stand roller
+          9. MF-S13 ; Deck stand roller
+          10. MF-F20 ; Fire wire reel
+          11. MF-S18 ; Fire wire reel
+          13. MF-S23 P S ; Panama stand roller
+          14. MF-S24 ; Panama stand roller
+          15. MF-S16 ; Storage drum, emergency towing
+          16. MF-A02 P S ; Universal fairlead
+          17. MF-A04 P S ; Universal fairlead
+          18. MF-F02 P S ; Universal fairlead
+          19. MF-F07 P S ; Universal fairlead
+          20. MF-F08 P S ; Universal fairlead
+          21. MF-F13 P S ; Universal fairlead
+          22. MF-F14 P S ; Universal fairlead
+          23. MF-F17 P S ; Universal fairlead
+          24. MF-M01 P S ; Universal fairlead
+          25. MF-M02 P S ; Universal fairlead
+          26. MF-S01 P S ; Universal fairlead
+          27. MF-S02 P S ; Universal fairlead
+          28. MF-S05 P S ; Universal fairlead
+          29. MF-S06 P S ; Universal fairlead
+          30. MF-S11 P S ; Universal fairlead
+          31. MF-S12 ; Universal fairlead`;
 
           const $ = id => document.getElementById(id);
           const store = {
@@ -342,7 +344,7 @@ jobs:
             set(k,v){ try{ localStorage.setItem(k, JSON.stringify(v)); }catch(e){} }
           };
 
-          let listText = store.get("mc_list", DEFAULT_LIST);
+          let listText = store.get("mc_list2", DEFAULT_LIST);
           let counts = store.get("mc_counts", {});   // "MF-A02S" -> number of photos saved
           let log = store.get("mc_log", []);
           let fittings = [];                          // [{base, sides:[...], desc}]
@@ -352,11 +354,18 @@ jobs:
             const out = [];
             t.split(/\r?\n/).forEach(line=>{
               const [main, desc=""] = line.split(";");
-              const m = main.toUpperCase().match(/^\s*(?:MF[-\s]?)?([A-Z])\s*(\d{1,2})\b(.*)$/);
+              const m = main.toUpperCase().match(/^\s*(?:(\d+)\s*[.)]?\s+)?(?:MF[-\s]?)?([A-Z])\s*(\d{1,2})\b(.*)$/);
               if(!m) return;
-              out.push({base:"MF-"+m[1]+m[2].padStart(2,"0"), sides:m[3].match(/\b[PSC]\b/g)||[""], desc:desc.trim()});
+              out.push({no:m[1]||"", base:"MF-"+m[2]+m[3].padStart(2,"0"), sides:m[4].match(/\b[PSC]\b/g)||[""], desc:desc.trim()});
             });
             return out;
+          }
+          /* "MF-A02P" -> "16. MF-A02 P" (job number from PMS list, side after a space) */
+          function fileBase(code){
+            const side = /[PSC]$/.test(code.slice(4)) ? code.slice(-1) : "";
+            const base = side ? code.slice(0,-1) : code;
+            const f = fittings.find(x=>x.base===base);
+            return (f && f.no ? f.no + ". " : "") + base + (side ? " " + side : "");
           }
           function allNames(){ return fittings.flatMap(f=>f.sides.map(s=>f.base+s)); }
           function nextName(){ return allNames().find(n=>!counts[n]); }
@@ -368,14 +377,14 @@ jobs:
             $("prog").textContent = `${done} / ${names.length} photographed`;
 
             const nx = nextName(), nb = $("nextBtn");
-            if(nx){ nb.disabled=false; nb.innerHTML = `📷 ${nx}<small>tap to take the next photo</small>`; nb.onclick = ()=>shoot(nx); }
+            if(nx){ nb.disabled=false; nb.innerHTML = `📷 ${esc(fileBase(nx))}<small>tap to take the next photo</small>`; nb.onclick = ()=>shoot(nx); }
             else { nb.disabled=true; nb.innerHTML = `✓ All done<small>copy Pictures/Moorings to the PC by USB</small>`; }
 
             const box = $("cards"); box.innerHTML = "";
             fittings.forEach(f=>{
               const c = document.createElement("div");
               c.className = "card" + (f.sides.every(s=>counts[f.base+s]) ? " alldone" : "");
-              c.innerHTML = `<div class="code">${f.base}</div><div class="desc">${esc(f.desc)}</div>`;
+              c.innerHTML = `<div class="code">${f.no ? f.no+". " : ""}${f.base}</div><div class="desc">${esc(f.desc)}</div>`;
               f.sides.forEach(s=>{
                 const n = f.base+s, k = counts[n]||0;
                 const b = document.createElement("button");
@@ -404,7 +413,8 @@ jobs:
           function shoot(name){
             if(window.Android){
               const k = (counts[name]||0) + 1;
-              Android.takePhoto(name, k===1 ? `${name}.jpg` : `${name} (${k}).jpg`);
+              const fb = fileBase(name);
+              Android.takePhoto(name, k===1 ? `${fb}.jpg` : `${fb} (${k}).jpg`);
               return;
             }
             pending = name;
@@ -419,7 +429,8 @@ jobs:
             if(!file || !name) return;
             const k = (counts[name]||0) + 1;
             const ext = (file.name.match(/\.(jpe?g|png|heic|webp)$/i)||[".jpg"])[0].toLowerCase().replace(".jpeg",".jpg");
-            const fname = k===1 ? `${name}${ext}` : `${name} (${k})${ext}`;
+            const fb = fileBase(name);
+            const fname = k===1 ? `${fb}${ext}` : `${fb} (${k})${ext}`;
             download(file, fname);
             counts[name] = k; store.set("mc_counts", counts);
             log.push(fname); store.set("mc_log", log);
@@ -448,7 +459,7 @@ jobs:
           $("editBtn").onclick = ()=>{ $("listText").value = listText; $("dlg").showModal(); };
           $("dlgCancel").onclick = ()=>$("dlg").close();
           $("dlgDefault").onclick = ()=>{ $("listText").value = DEFAULT_LIST; };
-          $("dlgSave").onclick = ()=>{ listText = $("listText").value; store.set("mc_list", listText); $("dlg").close(); render(); };
+          $("dlgSave").onclick = ()=>{ listText = $("listText").value; store.set("mc_list2", listText); $("dlg").close(); render(); };
           $("resetBtn").onclick = ()=>{
             if(!confirm("Start a new round? Ticks are cleared. Photos already saved stay on the phone.")) return;
             counts = {}; log = []; store.set("mc_counts", counts); store.set("mc_log", log); render();
@@ -497,7 +508,14 @@ jobs:
         with:
           gradle-version: '8.11.1'
       - run: gradle assembleDebug
+      - run: cp app/build/outputs/apk/debug/app-debug.apk MooringCamera.apk
       - uses: actions/upload-artifact@v4
         with:
           name: MooringCamera-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: MooringCamera.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ github.run_number }}
+          name: Mooring Camera v${{ github.run_number }}
+          files: MooringCamera.apk
+          make_latest: true
